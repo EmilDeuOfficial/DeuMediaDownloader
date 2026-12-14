@@ -1,6 +1,6 @@
 {
   "app_name": "DeuMediaDownloader",
-  "version": "7.4.1",
+  "version": "7.5",
   "lang": "en",
   "strings": {
     "spotify_url": "Spotify URL",
@@ -90,6 +90,16 @@
     "rec_logout": "Log out",
     "sp_account_title": "Spotify Account",
     "rec_status_premium": "Premium account",
+    "err_sp_client_id": "Spotify does not know this Client ID. The app was probably deleted in the Spotify dashboard, or the ID was copied incompletely.\n\nCopy the Client ID and Client Secret again from your app in the Spotify dashboard and enter both in the Spotify settings.\n\nTutorial: {}",
+    "err_sp_client_secret": "The Client Secret does not match the Client ID.\n\nCopy the Client ID and Client Secret again from your app in the Spotify dashboard and enter both in the Spotify settings.\n\nTutorial: {}",
+    "err_sp_network": "Spotify cannot be reached. Check your internet connection and try again.",
+    "err_sp_login": "The Spotify login failed. Please try again.\n\nDetails: {}",
+    "err_sp_forbidden": "Spotify refuses access. Your account may not be allowed to use this Spotify app: the app's owner has to add it under User Management in the Spotify dashboard.",
+    "err_sp_not_found": "Spotify cannot find this link. It may have been deleted, or the playlist is private.",
+    "err_sp_rate_limit": "Too many requests to Spotify. Please wait a few minutes and try again.",
+    "err_sp_server": "Spotify has a problem at the moment. Please try again later.",
+    "rec_status_in": "Logged in (Premium is needed for recording)",
+    "language_lbl": "Language",
     "rec_status_out": "Not logged in to Spotify",
     "rec_status_free": "Free account: not recommended, ads get recorded too",
     "mb_login_title": "Spotify Login",
@@ -176,7 +186,7 @@
     "soundcloud_desc": "Tracks, sets\nand profiles",
     "open_instagram": "Open Instagram",
     "instagram_desc": "Reels, posts\nand stories",
-    "spotify_win_title": "DeuMediaDownloader  v7.4.1",
+    "spotify_win_title": "DeuMediaDownloader  v7.5",
     "youtube_win_title": "YouTube Downloader",
     "tiktok_win_title": "TikTok Downloader",
     "soundcloud_win_title": "SoundCloud Downloader",
@@ -799,7 +809,17 @@
       "instagram_cookies": "https://github.com/EmilDeuOfficial/DeuMediaDownloader/wiki/Instagram-Cookies",
       "youtube_cookies": "https://github.com/EmilDeuOfficial/DeuMediaDownloader/wiki/YouTube-Cookies",
       "spotify_api": "https://github.com/EmilDeuOfficial/DeuMediaDownloader/wiki/Spotify-API-Setup"
-    }
+    },
+    "languages": [
+      [
+        "de",
+        "Deutsch"
+      ],
+      [
+        "en",
+        "English"
+      ]
+    ]
   },
   "tasks": {}
 }

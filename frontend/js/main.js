@@ -47,9 +47,30 @@ async function navigate(name) {
   views[name].focus?.();
 }
 
+// A new language needs new views: reload the page and come back to the same place. Downloads
+// run in Python and are listed again by bootstrap().
+const RESUME_KEY = "resume";
+document.addEventListener("app:reload", () => {
+  const urls = Object.fromEntries(Object.entries(views).map(([id, view]) => [id, view.getUrl?.() || ""]));
+  sessionStorage.setItem(RESUME_KEY, JSON.stringify({ view: current, urls }));
+  location.reload();
+});
+
+function takeResume() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(RESUME_KEY)) || {};
+    sessionStorage.removeItem(RESUME_KEY);
+    return saved;
+  } catch {
+    return {};
+  }
+}
+
 async function boot() {
   const data = await api.bootstrap();
+  const resume = takeResume();
   setStrings(data.strings);
+  document.documentElement.lang = data.lang;
   app.set({
     appName: data.app_name,
     version: data.version,
@@ -84,7 +105,9 @@ async function boot() {
   }
   installResizeHandles();
   startEvents();
-  await navigate("launcher");
+  await navigate(views[resume.view] ? resume.view : "launcher");
+  for (const [id, url] of Object.entries(resume.urls || {})) if (url) views[id]?.setUrl?.(url);
+  views[current].focus?.();
   // A link dropped on a downloader goes into its URL field; the launcher takes no drops.
   installDropTarget({
     isActive: () => current !== null && current !== "launcher",

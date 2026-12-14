@@ -20,6 +20,7 @@ from . import secure_store
 from .config import AUDIO_FORMATS, ORIGINAL_EXTS, VIDEO_FORMATS, WIKI_PAGES, load_config, T
 from .converter import embed_metadata, fetch_cover, find_deno, find_ffmpeg
 from . import video_convert
+from .spotify_errors import check_credentials
 
 log = logging.getLogger(__name__)
 
@@ -514,6 +515,7 @@ class SpotifyClient:
         cache_path = Path.home() / ".spotify_downloader" / f".spotify_token_cache_{client_id}"
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         self._cache_path = cache_path
+        self._unchecked = (client_id, client_secret)
 
         self._sp = spotipy.Spotify(
             auth_manager=SpotifyOAuth(
@@ -529,6 +531,12 @@ class SpotifyClient:
     def _api(self, method: str, *args, **kwargs) -> Any:
         """Call `self._sp.<method>`; logs in again once if Spotify revoked the cached token."""
         from spotipy.oauth2 import SpotifyOauthError
+        pair = getattr(self, "_unchecked", None)
+        if pair and not self._cache_path.exists():
+            # The first call opens the login page and waits for it. With a wrong Client ID that
+            # page only shows an error and the wait never ends, so ask Spotify first.
+            check_credentials(*pair)
+        self._unchecked = None
         try:
             return getattr(self._sp, method)(*args, **kwargs)
         except SpotifyOauthError as exc:

@@ -12,7 +12,7 @@ log = logging.getLogger(__name__)
 APP_NAME = "DeuMediaDownloader"
 # The one place for the version number: build.py and DeuMediaDownloader.spec write it into
 # the .exe, installer.iss reads it from there, and the release tag is "v" + APP_VERSION.
-APP_VERSION = "7.4.1"
+APP_VERSION = "7.5"
 
 # Tutorials live in the GitHub wiki; the app links to these pages.
 WIKI_URL = "https://github.com/EmilDeuOfficial/DeuMediaDownloader/wiki"
@@ -357,6 +357,16 @@ STRINGS: dict[str, dict[str, str]] = {
         "rec_logout":          "Log out",
         "sp_account_title":    "Spotify Account",
         "rec_status_premium":  "Premium account",
+        "err_sp_client_id": "Spotify does not know this Client ID. The app was probably deleted in the Spotify dashboard, or the ID was copied incompletely.\n\nCopy the Client ID and Client Secret again from your app in the Spotify dashboard and enter both in the Spotify settings.\n\nTutorial: {}",
+        "err_sp_client_secret": "The Client Secret does not match the Client ID.\n\nCopy the Client ID and Client Secret again from your app in the Spotify dashboard and enter both in the Spotify settings.\n\nTutorial: {}",
+        "err_sp_network": "Spotify cannot be reached. Check your internet connection and try again.",
+        "err_sp_login": "The Spotify login failed. Please try again.\n\nDetails: {}",
+        "err_sp_forbidden": "Spotify refuses access. Your account may not be allowed to use this Spotify app: the app's owner has to add it under User Management in the Spotify dashboard.",
+        "err_sp_not_found": "Spotify cannot find this link. It may have been deleted, or the playlist is private.",
+        "err_sp_rate_limit": "Too many requests to Spotify. Please wait a few minutes and try again.",
+        "err_sp_server": "Spotify has a problem at the moment. Please try again later.",
+        "rec_status_in": "Logged in (Premium is needed for recording)",
+        "language_lbl": "Language",
         "rec_status_out":      "Not logged in to Spotify",
         "rec_status_free":     "Free account: not recommended, ads get recorded too",
         "mb_login_title":      "Spotify Login",
@@ -680,6 +690,16 @@ STRINGS: dict[str, dict[str, str]] = {
         "rec_logout":          "Abmelden",
         "sp_account_title":    "Spotify-Account",
         "rec_status_premium":  "Premium-Account",
+        "err_sp_client_id": "Spotify kennt diese Client-ID nicht. Vermutlich wurde die App im Spotify-Dashboard gelöscht oder die ID unvollständig kopiert.\n\nKopiere Client-ID und Client-Secret deiner App im Spotify-Dashboard neu und trage beide in den Spotify-Einstellungen ein.\n\nAnleitung: {}",
+        "err_sp_client_secret": "Das Client-Secret passt nicht zur Client-ID.\n\nKopiere Client-ID und Client-Secret deiner App im Spotify-Dashboard neu und trage beide in den Spotify-Einstellungen ein.\n\nAnleitung: {}",
+        "err_sp_network": "Spotify ist nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.",
+        "err_sp_login": "Die Spotify-Anmeldung ist fehlgeschlagen. Bitte versuche es erneut.\n\nDetails: {}",
+        "err_sp_forbidden": "Spotify verweigert den Zugriff. Dein Konto ist für diese Spotify-App vielleicht nicht freigeschaltet: Der Besitzer der App muss es im Spotify-Dashboard unter User Management hinzufügen.",
+        "err_sp_not_found": "Spotify findet diesen Link nicht. Er wurde gelöscht oder die Playlist ist privat.",
+        "err_sp_rate_limit": "Zu viele Anfragen an Spotify. Warte ein paar Minuten und versuche es erneut.",
+        "err_sp_server": "Spotify hat gerade eine Störung. Bitte versuche es später erneut.",
+        "rec_status_in": "Angemeldet (für die Aufnahme ist Premium nötig)",
+        "language_lbl": "Sprache",
         "rec_status_out":      "Nicht bei Spotify angemeldet",
         "rec_status_free":     "Free-Account: nicht empfohlen, Werbung wird mit aufgenommen",
         "mb_login_title":      "Spotify-Anmeldung",
@@ -925,6 +945,20 @@ def load_language() -> None:
                 _lang = code
     except Exception as exc:
         log.warning("Could not read the language file: %s", exc)
+
+
+# Languages the settings offer, each in its own name.
+LANGUAGES = {"de": "Deutsch", "en": "English"}
+
+
+def set_language(code: str) -> None:
+    """Switch to `code` and remember it for the next start."""
+    global _lang
+    if code not in STRINGS:
+        raise ValueError(f"Unknown language: {code}")
+    LANGUAGE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(LANGUAGE_FILE, code.encode("ascii"))
+    _lang = code
 
 
 def current_language() -> str:

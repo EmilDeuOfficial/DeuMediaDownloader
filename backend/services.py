@@ -35,6 +35,7 @@ from .downloader import (
     is_youtube_url,
     remove_partial_files,
 )
+from . import spotify_errors
 from .record import SpotifyRecordManager
 
 log = logging.getLogger(__name__)
@@ -222,10 +223,13 @@ class ServiceRuntime:
             self._queue_all(items, out_dir, fmt)
             self._em.emit("resolve_done", {"service": self._spec.id})
         except Exception as exc:
-            msg = str(exc)
+            explained = spotify_errors.explain(exc) if self._spec.needs_client else None
+            msg, kind = explained or (str(exc), "error")
+            if explained:
+                log.warning("Spotify error while resolving: %s", exc)
             self._log(T("err_resolving").format(msg))
             self._em.emit("resolve_error", {
-                "service": self._spec.id, "message": msg, "kind": "error",
+                "service": self._spec.id, "message": msg, "kind": kind,
             })
 
     def _queue_all(self, items: list, out_dir: str, fmt: str) -> None:
@@ -378,7 +382,8 @@ def _spotify_init_client(config: dict, log: Callable[[str], None]) -> Any:
         log(T("spotify_init"))
         return client
     except Exception as exc:
-        log(T("spotify_auth_err").format(exc))
+        explained = spotify_errors.explain(exc)
+        log(T("spotify_auth_err").format(explained[0] if explained else exc))
         return None
 
 
@@ -418,7 +423,7 @@ def _record_precheck(session: Any) -> Callable[[], Optional[dict]]:
         status = session.status()
         if not status["logged_in"]:
             return {"message": T("err_rec_login"), "kind": "login"}
-        if not status["premium"]:
+        if status["premium"] is False:
             return {"message": T("err_rec_premium"), "kind": "error"}
         return None
     return check

@@ -230,8 +230,24 @@ export function createToolView(service, { onBack, onSettings, onUpdate }) {
     try {
       await api.record_login();
     } catch (err) {
-      await alertModal(T("mb_login_title"), err.message, "error");
+      if (err.kind === "api") offerSettings(T("mb_login_title"), err.message);
+      else await alertModal(T("mb_login_title"), err.message, "error");
     }
+  }
+
+  // A problem the user solves in the settings (wrong or missing Spotify credentials).
+  async function offerSettings(title, message) {
+    const openSettings = await showModal({
+      title,
+      message,
+      kind: "error",
+      cancelValue: false,
+      buttons: [
+        { label: T("btn_ok"), value: false, kind: "neutral" },
+        { label: T("tip_settings"), value: true, kind: "accent" },
+      ],
+    });
+    if (openSettings) onSettings(service.id);
   }
 
   let downloadModeBtn = null;
@@ -346,7 +362,14 @@ export function createToolView(service, { onBack, onSettings, onUpdate }) {
     dlBtn.textContent = (busy ? T("loading") : T(actionKey())).trim();
   }
 
-  let submittedUrl = "";   // brought back if the user closes the list of a playlist without choosing
+  // The link stays in the field until its entries are queued: a login, an error or a closed
+  // playlist list must not cost the user the link.
+  let submittedUrl = "";
+  function finishSubmit() {
+    setBusy(false);
+    if (submittedUrl && urlInput.value === submittedUrl) urlInput.value = "";
+    submittedUrl = "";
+  }
 
   async function start() {
     if (dlBtn.disabled) return;
@@ -354,7 +377,6 @@ export function createToolView(service, { onBack, onSettings, onUpdate }) {
     try {
       submittedUrl = urlInput.value;
       await api.submit(activeId(), urlInput.value, outInput.value, currentName());
-      urlInput.value = "";
     } catch (err) {
       setBusy(false);
       await alertModal(err.title || T("mb_error_title"), err.message, "warning");
@@ -369,7 +391,7 @@ export function createToolView(service, { onBack, onSettings, onUpdate }) {
   on("task_added", mine(addTask));
   on("task_status", mine((task) => items.get(task.id)?.update(task)));
   on("task_progress", mine((p) => items.get(p.id)?.update({ progress: p.progress })));
-  on("resolve_done", mine(() => setBusy(false)));
+  on("resolve_done", mine(finishSubmit));
   // A playlist, profile or channel: the user picks the entries, then they are queued.
   on("resolve_choice", mine(async (p) => {
     let picked = null;
@@ -378,8 +400,8 @@ export function createToolView(service, { onBack, onSettings, onUpdate }) {
       if (picked && picked.length) {
         await api.choose_items(p.service, p.token, picked);
       } else {
+        submittedUrl = "";   // nothing was queued: keep the link
         await api.discard_items(p.service, p.token);
-        if (!urlInput.value) urlInput.value = submittedUrl;
       }
     } catch (err) {
       setBusy(false);
@@ -390,17 +412,7 @@ export function createToolView(service, { onBack, onSettings, onUpdate }) {
     setBusy(false);
     if (el.hidden) return;
     if (p.kind === "api") {
-      // Missing Spotify credentials: offer to open the settings right away.
-      showModal({
-        title: T("mb_api_title"),
-        message: p.message,
-        kind: "error",
-        cancelValue: false,
-        buttons: [
-          { label: T("btn_ok"), value: false, kind: "neutral" },
-          { label: T("tip_settings"), value: true, kind: "accent" },
-        ],
-      }).then((openSettings) => openSettings && onSettings(service.id));
+      offerSettings(T("mb_api_title"), p.message);
     } else if (p.kind === "login") {
       // Recording without a Spotify login: offer to log in right away.
       showModal({
@@ -438,6 +450,7 @@ export function createToolView(service, { onBack, onSettings, onUpdate }) {
     focus() {
       urlInput.focus();
     },
+    getUrl: () => urlInput.value,
     /** Put a link into the URL field (dropped on the window). */
     setUrl(url) {
       urlInput.value = url;

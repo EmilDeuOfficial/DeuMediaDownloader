@@ -203,12 +203,16 @@ export const mockApi = {
   },
   async bootstrap() {
     if (!bootstrapData) {
-      const lang = new URLSearchParams(location.search).get("lang");
+      const lang = sessionStorage.getItem("mockLang") || new URLSearchParams(location.search).get("lang");
       const res = await fetch(lang === "de" ? "mock/bootstrap.de.json" : "mock/bootstrap.json");
       bootstrapData = await res.json();
       config = { ...bootstrapData.config };
     }
     return ok({ ...bootstrapData, config: { ...config }, tasks: Object.fromEntries(Object.entries(tasks).map(([k, v]) => [k, v.map(view)])) });
+  },
+  async set_language(code) {
+    sessionStorage.setItem("mockLang", code);
+    return ok(code);
   },
   async save_config(partial) {
     config = { ...config, ...partial };
@@ -312,6 +316,10 @@ export const mockApi = {
   },
   async record_login() {
     await new Promise((resolve) => setTimeout(resolve, 800));
+    // ?login=badclient: the credentials are wrong
+    if (new URLSearchParams(location.search).get("login") === "badclient") {
+      return fail(bootstrapData.strings.err_sp_client_id.replace("{}", "https://example.com"), { kind: "api" });
+    }
     recordLoggedIn = true;
     return ok({ logged_in: true, name: "Demo User", premium: true });
   },

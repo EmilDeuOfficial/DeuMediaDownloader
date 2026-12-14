@@ -11,6 +11,7 @@
 //                                                          options ("yt_templates", ...) or "rate"
 //   note      { textKey }
 //   file      { key, labelKey, descKey, placeholderKey }
+//   language  {}   Language of the app (applied on Save, reloads the page)
 //   account   {}   Spotify login used by the recording mode (name, Premium/Free status, log in/out)
 
 export const RATE_OPTIONS = [
@@ -218,6 +219,11 @@ SETTINGS_SCHEMA.instagram = {
     filenameSection("ig_templates", "ig_filename_template", "{title}"),
   ],
 };
+
+// The language belongs to the whole app, so every settings dialog offers it.
+for (const schema of Object.values(SETTINGS_SCHEMA)) {
+  schema.sections.unshift({ titleKey: "language_lbl", inside: true, fields: [{ type: "language" }] });
+}
 
 // Shared "Uninstall" tab. onlyIf names an app state flag that must be true to show the row.
 export const UNINSTALL_ROWS = [

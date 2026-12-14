@@ -86,7 +86,10 @@ def _safe(fn: Callable) -> Callable:
                 res["title"] = exc.title
             return res
         except Exception as exc:
-            return {"ok": False, "error": str(exc) or exc.__class__.__name__}
+            res = {"ok": False, "error": str(exc) or exc.__class__.__name__}
+            if getattr(exc, "kind", ""):
+                res["kind"] = exc.kind
+            return res
     return wrapper
 
 
@@ -205,11 +208,18 @@ class Api:
                 "ig_templates": [[k, v] for k, v in IG_FILENAME_TEMPLATES.items()],
                 "cookie_browsers": [[k, v] for k, v in TT_COOKIE_BROWSERS.items()],
                 "wiki": dict(WIKI_PAGES),
+                "languages": [[k, v] for k, v in config.LANGUAGES.items()],
             },
             "tasks": {sid: rt.tasks() for sid, rt in self._rt.items()},
         }
 
     # --------------------------------------------------------------- config
+    @_safe
+    def set_language(self, code: str) -> str:
+        """Switch the language; the page reloads itself afterwards to show it everywhere."""
+        config.set_language(code)
+        return current_language()
+
     @_safe
     def save_config(self, partial: dict) -> dict:
         cfg = self._load()

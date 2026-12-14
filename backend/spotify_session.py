@@ -21,6 +21,7 @@ from .config import T, TOKEN_DIR
 from .errors import RecordError
 from .login_page import render_login_page
 from .recorder import find_browser_pid, pid_alive
+from .spotify_errors import check_credentials, translated
 
 log = logging.getLogger(__name__)
 
@@ -166,7 +167,8 @@ class SpotifySession:
                  api_factory: Callable[[str], Any] = _make_api,
                  window_factory: Callable[..., Any] = _make_window,
                  pid_finder: Callable[[], Optional[int]] = find_browser_pid,
-                 open_browser: Callable[[str], Any] = webbrowser.open):
+                 open_browser: Callable[[str], Any] = webbrowser.open,
+                 credential_check: Callable[[str, str], None] = check_credentials):
         self._page = page_path
         self._config = config_loader
         self._auth_factory = auth_factory
@@ -174,6 +176,7 @@ class SpotifySession:
         self._window_factory = window_factory
         self._pid_finder = pid_finder
         self._open_browser = open_browser
+        self._credential_check = credential_check
         self._login_cancel = threading.Event()
         self._lock = threading.RLock()
         self._cond = threading.Condition()
@@ -216,7 +219,10 @@ class SpotifySession:
         return token["access_token"]
 
     def status(self) -> dict:
-        """{"logged_in": bool, "name": str, "premium": bool}; never raises."""
+        """{"logged_in": bool, "name": str, "premium": bool or None}; never raises.
+
+        Spotify no longer tells newer developer apps the kind of account ("product" is missing
+        in the profile): then `premium` is None, and the player reports a Free account."""
         empty = {"logged_in": False, "name": "", "premium": False}
         try:
             token = self._cached_token(self._auth())
@@ -228,10 +234,10 @@ class SpotifySession:
             try:
                 me = self._api_factory(token["access_token"]).me()
                 self._identity = {"name": me.get("display_name") or me.get("id", ""),
-                                  "premium": me.get("product") == "premium"}
+                                  "premium": me["product"] == "premium" if me.get("product") else None}
             except Exception as exc:
                 log.warning("Could not read the Spotify profile: %s", exc)
-                return {"logged_in": True, "name": "", "premium": True}
+                return {"logged_in": True, "name": "", "premium": None}
         return {"logged_in": True, **self._identity}
 
     def login(self) -> dict:
@@ -241,6 +247,8 @@ class SpotifySession:
         answers. Ends with an error after a timeout or when cancel_login() is called.
         """
         auth = self._auth()
+        cfg = self._config()
+        self._credential_check(cfg.get("spotify_client_id", ""), cfg.get("spotify_client_secret", ""))
         server = _CallbackServer()
         server.start()
         self._login_cancel.clear()
@@ -254,7 +262,10 @@ class SpotifySession:
             server.close()
         if not code:
             raise RecordError(T("err_rec_login_cancelled"))
-        auth.get_access_token(code=code, as_dict=False, check_cache=False)
+        try:
+            auth.get_access_token(code=code, as_dict=False, check_cache=False)
+        except Exception as exc:
+            raise translated(exc) from exc
         self._identity = None
         return self.status()
 
@@ -316,7 +327,7 @@ class SpotifySession:
             status = self.status()
             if not status["logged_in"]:
                 raise RecordError(T("err_rec_login"))
-            if not status["premium"]:
+            if status["premium"] is False:
                 raise RecordError(T("err_rec_premium"))
             if self._window is not None and self._device_id:
                 return
@@ -379,7 +390,8 @@ class SpotifySession:
                 if exc.http_status == 404 and attempt < 4:
                     time.sleep(1.0)   # the Web API does not know the new device yet
                     continue
-                if exc.http_status == 403:
+                # 403 has several reasons; only this one says anything about the account
+                if exc.http_status == 403 and "premium" in f"{exc.reason} {exc.msg}".lower():
                     raise RecordError(T("err_rec_premium")) from exc
                 raise RecordError(f"{T('err_rec_playback')} {exc.msg}") from exc
 

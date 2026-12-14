@@ -14,6 +14,7 @@ export function openSettings(serviceId) {
   const schema = SETTINGS_SCHEMA[serviceId];
   const { config, options } = app.get();
   const controls = new Map(); // key -> {get, setEnabled?}
+  let pickedLanguage = () => app.get().lang;
   const title = T(schema.titleKey);
 
   // ------------------------------------------------------------------ fields
@@ -72,9 +73,9 @@ export function openSettings(serviceId) {
           name.textContent = recStatus.logged_in ? recStatus.name : "";
           status.textContent = !recStatus.logged_in
             ? T("rec_status_out")
-            : recStatus.premium
-              ? T("rec_status_premium")
-              : T("rec_status_free");
+            : recStatus.premium == null   // Spotify does not tell every app the kind of account
+              ? T("rec_status_in")
+              : T(recStatus.premium ? "rec_status_premium" : "rec_status_free");
         }
 
         async function refresh() {
@@ -91,6 +92,7 @@ export function openSettings(serviceId) {
           loginCancelled = false;
           paint();
           try {
+            await saveCredentials();
             recStatus = await api.record_login();
           } catch (err) {
             if (!loginCancelled) await alertModal(T("mb_login_title"), err.message, "error");
@@ -98,6 +100,19 @@ export function openSettings(serviceId) {
             loggingIn = false;
             paint();
           }
+        }
+
+        // Credentials typed into this dialog but not saved yet: the login has to use them.
+        async function saveCredentials() {
+          const saved = app.get().config;
+          const partial = {};
+          for (const key of ["spotify_client_id", "spotify_client_secret"]) {
+            const value = controls.get(key)?.get();
+            if (value !== undefined && value !== (saved[key] || "")) partial[key] = value;
+          }
+          if (!Object.keys(partial).length) return;
+          await api.save_settings(serviceId, partial);
+          app.set({ config: { ...saved, ...partial } });
         }
 
         async function cancelLogin() {
@@ -175,6 +190,15 @@ export function openSettings(serviceId) {
           h("div", { class: "slider-wrap" }, input, h("div", { class: "slider-ticks" }, ticks)),
           value,
         );
+      }
+
+      case "language": {
+        const pairs = options.languages || [];
+        const names = pairs.map(([, name]) => name);
+        const active = Math.max(0, pairs.findIndex(([code]) => code === app.get().lang));
+        const dd = createDropdown({ values: names, value: names[active], width: 200 });
+        pickedLanguage = () => pairs[Math.max(0, names.indexOf(dd.getValue()))]?.[0];
+        return h("div", { class: "sm-row" }, dd.el);
       }
 
       case "select": {
@@ -270,14 +294,18 @@ export function openSettings(serviceId) {
   async function save() {
     const partial = {};
     for (const [key, control] of controls) partial[key] = control.get();
+    const language = pickedLanguage();
+    const switchLanguage = language && language !== app.get().lang;
     try {
       await api.save_settings(serviceId, partial);
+      if (switchLanguage) await api.set_language(language);
     } catch (err) {
       await alertModal(title, err.message, "error");
       return;
     }
     app.set({ config: { ...app.get().config, ...partial } });
     close();
+    if (switchLanguage) document.dispatchEvent(new CustomEvent("app:reload"));
   }
 
   const tabSettings = h("button", { class: "seg-btn wide active", type: "button", onClick: () => selectTab("settings") }, T("tab_settings"));
